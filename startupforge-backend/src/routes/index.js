@@ -9,6 +9,7 @@ const { wrap, HttpError } = require('../middleware/errors');
 const { validateBody } = require('../middleware/validate');
 const simService = require('../services/simulation.service');
 const gymService = require('../services/gym.service');
+const { createQuota } = require('../middleware/quota');
 
 const text = (min, max) => z.string().trim().min(min, `At least ${min} characters`).max(max, `At most ${max} characters`);
 
@@ -48,6 +49,8 @@ function createRouter({ env, auth }) {
     keyGenerator: (req) => `u:${req.user?.id}`,
     message: { success: false, message: 'Slow down a little. Try again in a minute.' },
   });
+
+  const { quota, status: quotaStatus } = createQuota(env);
 
   const ok = (res, data, status = 200) => res.status(status).json({ success: true, data });
 
@@ -90,7 +93,7 @@ function createRouter({ env, auth }) {
 
   router.get('/startups', wrap(async (req, res) => ok(res, await simService.listStartups(req.user))));
 
-  router.post('/startups', aiLimiter, validateBody(schemas.startup), wrap(async (req, res) => {
+  router.post('/startups', aiLimiter, validateBody(schemas.startup), quota(5), wrap(async (req, res) => {
     const { startup, sim } = await simService.createStartup(req.user, req.body);
     ok(res, { startup: simService.publicStartup(startup), simulation: simService.publicSimulation(sim) }, 201);
   }));
@@ -102,18 +105,20 @@ function createRouter({ env, auth }) {
     ok(res, {});
   }));
 
-  router.get('/startups/:id/plan', aiLimiter, owned, wrap(async (req, res) => ok(res, await simService.getPlan(req.startup, req.sim))));
+  // A plan already generated for this month is served from the database, so it costs nothing.
+  const planIsSaved = (req) => req.sim.pendingPlan && req.sim.pendingPlan.month === req.sim.state.month;
+  router.get('/startups/:id/plan', aiLimiter, owned, quota(2, planIsSaved), wrap(async (req, res) => ok(res, await simService.getPlan(req.startup, req.sim))));
 
-  router.post('/startups/:id/advance', aiLimiter, owned, validateBody(schemas.advance), wrap(async (req, res) => {
+  router.post('/startups/:id/advance', aiLimiter, owned, validateBody(schemas.advance), quota(2), wrap(async (req, res) => {
     const { report, entry, sim } = await simService.advance(req.startup, req.sim, req.body);
     ok(res, { report, entry, simulation: simService.publicSimulation(sim) });
   }));
 
-  router.get('/startups/:id/postmortem', aiLimiter, owned, wrap(async (req, res) => ok(res, await simService.postMortem(req.startup, req.sim))));
+  router.get('/startups/:id/postmortem', aiLimiter, owned, quota(2, (req) => Boolean(req.sim.postMortem?.text)), wrap(async (req, res) => ok(res, await simService.postMortem(req.startup, req.sim))));
 
   /* ------------------------------ investors ----------------------------- */
 
-  router.post('/startups/:id/investors/:investorId/pitch', aiLimiter, owned, validateBody(schemas.pitch), wrap(async (req, res) =>
+  router.post('/startups/:id/investors/:investorId/pitch', aiLimiter, owned, validateBody(schemas.pitch), quota(2), wrap(async (req, res) =>
     ok(res, await simService.pitch(req.startup, req.sim, req.params.investorId, req.body.pitch))));
 
   router.post('/startups/:id/investors/:investorId/offer', owned, validateBody(schemas.offer), wrap(async (req, res) => {
@@ -125,7 +130,7 @@ function createRouter({ env, auth }) {
 
   for (const [segment, kind, param] of [['investors', 'investor', 'investorId'], ['personas', 'persona', 'personaId']]) {
     router.get(`/startups/:id/${segment}/:${param}/chat`, owned, wrap(async (req, res) => ok(res, await simService.chatHistory(req.startup, kind, req.params[param]))));
-    router.post(`/startups/:id/${segment}/:${param}/chat`, aiLimiter, owned, validateBody(schemas.message), wrap(async (req, res) =>
+    router.post(`/startups/:id/${segment}/:${param}/chat`, aiLimiter, owned, validateBody(schemas.message), quota(1), wrap(async (req, res) =>
       ok(res, await simService.chat(req.startup, req.sim, kind, req.params[param], req.body.message))));
   }
 
@@ -135,9 +140,11 @@ function createRouter({ env, auth }) {
 
   /* --------------------------------- gym -------------------------------- */
 
+  router.get('/usage', auth.requireAuth, wrap(async (req, res) => ok(res, await quotaStatus(req.user))));
+
   router.get('/gym', (req, res) => ok(res, gymService.overview(req.user)));
   router.get('/gym/leaderboard', wrap(async (req, res) => ok(res, await gymService.weeklyLeaderboard(req.user))));
-  router.post('/gym/:game/start', aiLimiter, wrap(async (req, res) => ok(res, await gymService.start(req.user, req.params.game), 201)));
+  router.post('/gym/:game/start', aiLimiter, quota(1), wrap(async (req, res) => ok(res, await gymService.start(req.user, req.params.game), 201)));
   router.post('/gym/challenges/:challengeId/answer', aiLimiter, validateBody(schemas.answer), wrap(async (req, res) =>
     ok(res, await gymService.answer(req.user, req.params.challengeId, req.body.answer))));
 

@@ -122,6 +122,13 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 );
 CREATE INDEX IF NOT EXISTS chat_messages_thread_idx ON chat_messages (startup_id, kind, target_id, id);
 
+CREATE TABLE IF NOT EXISTS ai_usage (
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day     date NOT NULL,                      -- UTC day
+  units   integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day)
+);
+
 CREATE TABLE IF NOT EXISTS gym_challenges (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

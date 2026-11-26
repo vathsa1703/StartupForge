@@ -333,4 +333,31 @@ const gym = {
   },
 };
 
-module.exports = { users, startups, simulations, chats, gym, publicUser };
+/* ------------------------------- AI usage -------------------------------- */
+
+const usage = {
+  /**
+   * Atomically charge `units` to the user's day. Returns the new total, or null
+   * if that would exceed `limit` (nothing is charged in that case).
+   */
+  async spend(userId, day, units, limit, q) {
+    if (units > limit) return null;
+    const res = await use(q).query(
+      `INSERT INTO ai_usage (user_id, day, units) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, day) DO UPDATE SET units = ai_usage.units + EXCLUDED.units
+       WHERE ai_usage.units + EXCLUDED.units <= $4
+       RETURNING units`,
+      [userId, day, units, limit]
+    );
+    return res.rows[0] ? res.rows[0].units : null;
+  },
+  async refund(userId, day, units, q) {
+    await use(q).query('UPDATE ai_usage SET units = GREATEST(0, units - $3) WHERE user_id = $1 AND day = $2', [userId, day, units]);
+  },
+  async today(userId, day, q) {
+    const res = await use(q).query('SELECT units FROM ai_usage WHERE user_id = $1 AND day = $2', [userId, day]);
+    return res.rows[0] ? res.rows[0].units : 0;
+  },
+};
+
+module.exports = { users, startups, simulations, chats, gym, usage, publicUser };

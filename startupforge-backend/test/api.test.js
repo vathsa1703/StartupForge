@@ -24,7 +24,7 @@ test.before(async () => {
     // Run the same suite through the production `pg` driver against a real server:
     //   TEST_DATABASE_URL=postgresql://... npm test     (the database is wiped first)
     db = createPgDb({ connectionString: process.env.TEST_DATABASE_URL, ssl: process.env.TEST_DATABASE_SSL === 'true', transport: process.env.TEST_DATABASE_TRANSPORT || 'tcp', max: Number(process.env.TEST_DATABASE_POOL || 10) });
-    await db.exec('DROP TABLE IF EXISTS gym_challenges, chat_messages, pitches, simulation_months, simulations, investors, personas, startups, users CASCADE');
+    await db.exec('DROP TABLE IF EXISTS ai_usage, gym_challenges, chat_messages, pitches, simulation_months, simulations, investors, personas, startups, users CASCADE');
   } else {
     const { PGlite } = await import('@electric-sql/pglite');
     db = createPgliteDb(new PGlite());
@@ -32,7 +32,7 @@ test.before(async () => {
   setDb(db);
   await migrate(db);
   await migrate(db); // schema must be safe to run on every boot
-  const env = loadEnv({ NODE_ENV: 'test', DATABASE_URL: 'pglite://memory', JWT_SECRET: 'test-secret-that-is-long-enough-123456' });
+  const env = loadEnv({ NODE_ENV: 'test', DATABASE_URL: 'pglite://memory', JWT_SECRET: 'test-secret-that-is-long-enough-123456', AI_DAILY_LIMIT: '100000' });
   ai = createMockAI();
   setProvider(ai.complete);
   app = createApp(env);
@@ -260,4 +260,56 @@ test('delete removes the startup and everything attached', async () => {
     assert.equal(await count(table), 0, `${table} should be empty after the cascade`);
   }
   assert.equal(await count('users'), 2, 'deleting a startup must not delete users');
+});
+
+test('daily AI quota: charged per use, saved plans are free, failures refunded, race-safe', async () => {
+  const env = loadEnv({ NODE_ENV: 'test', DATABASE_URL: 'pglite://memory', JWT_SECRET: 'test-secret-that-is-long-enough-123456', AI_DAILY_LIMIT: '7' });
+  const small = createApp(env);
+  const signup = async (name) => {
+    const agent = request.agent(small);
+    const res = await agent.post('/api/auth/signup').send({ name, email: `${name.toLowerCase()}@quota.test`, password: 'a long enough password' });
+    assert.equal(res.status, 201);
+    return agent;
+  };
+  const used = async (agent) => (await agent.get('/api/usage')).body.data;
+
+  const carol = await signup('Carol');
+  assert.deepEqual({ used: (await used(carol)).used, limit: (await used(carol)).limit }, { used: 0, limit: 7 });
+
+  // creating a startup costs 5
+  const created = await carol.post('/api/startups').send(STARTUP);
+  assert.equal(created.status, 201);
+  assert.equal((await used(carol)).used, 5);
+
+  // the first plan of a month costs 2; reloading it is free
+  const id = created.body.data.startup.id;
+  assert.equal((await carol.get(`/api/startups/${id}/plan`)).status, 200);
+  assert.equal((await used(carol)).used, 7);
+  assert.equal((await carol.get(`/api/startups/${id}/plan`)).status, 200);
+  assert.equal((await used(carol)).used, 7);
+
+  // out of allowance: refused with 429, and nothing is half-created or charged
+  const startupsBefore = (await carol.get('/api/startups')).body.data.length;
+  const refused = await carol.post('/api/startups').send(STARTUP);
+  assert.equal(refused.status, 429);
+  assert.match(refused.body.message, /allowance/);
+  assert.equal((await used(carol)).used, 7);
+  assert.equal((await carol.get('/api/startups')).body.data.length, startupsBefore);
+  assert.equal((await used(carol)).remaining, 0);
+
+  // a model outage is the platform's fault, so the user is not charged
+  const dave = await signup('Dave');
+  ai.failOn('blueprint');
+  assert.equal((await dave.post('/api/startups').send(STARTUP)).status, 502);
+  for (let i = 0; i < 40 && (await used(dave)).used !== 0; i++) await new Promise((r) => setTimeout(r, 25));
+  assert.equal((await used(dave)).used, 0);
+
+  // two simultaneous requests can never overspend: exactly one gets through
+  const erin = await signup('Erin');
+  const [a, b] = await Promise.all([erin.post('/api/startups').send(STARTUP), erin.post('/api/startups').send(STARTUP)]);
+  assert.deepEqual([a.status, b.status].sort(), [201, 429]);
+  assert.equal((await used(erin)).used, 5);
+
+  // allowances are per user
+  assert.equal((await used(await signup('Frank'))).used, 0);
 });

@@ -14,6 +14,8 @@ const schema = z.object({
   // 'websocket' reaches Postgres over port 443 for networks that block port 5432 (Neon only).
   DATABASE_TRANSPORT: z.enum(['tcp', 'websocket']).default('tcp'),
   JWT_SECRET: z.string().min(24, 'JWT_SECRET must be at least 24 characters'),
+  // Units of AI work each account may use per UTC day (a startup costs 5, a chat message 1).
+  AI_DAILY_LIMIT: z.coerce.number().int().min(1).default(120),
   GROQ_API_KEY: z.string().optional(),
   GROQ_MODEL: z.string().default('openai/gpt-oss-120b'),
   // Comma-separated list of allowed frontend origins.
