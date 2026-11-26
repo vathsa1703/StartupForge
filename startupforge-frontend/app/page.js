@@ -1,5 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
+import { useAuth } from '../components/AuthProvider'
 
 const TICKER_ITEMS = [
   { label: 'FITMIND', value: '+₹2.4L MRR', change: '+12.4%', up: true },
@@ -23,6 +25,10 @@ const NOISE_LINES = Array.from({ length: 18 }, (_, i) => i)
 export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
+  const [error, setError] = useState(null)
+  const auth = useAuth()
+  const router = useRouter()
   const [mode, setMode] = useState('login')
   const [loading, setLoading] = useState(false)
   const [focused, setFocused] = useState(null)
@@ -94,11 +100,22 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    setError(null)
     setLoading(true)
-    await new Promise(r => setTimeout(r, 1800))
-    setLoading(false)
-    window.location.href = '/create'
+    try {
+      if (mode === 'login') await auth.login({ email, password })
+      else await auth.signup({ name, email, password })
+      router.replace('/startups')
+    } catch (err) {
+      setError(err.details?.length ? err.details.map((d) => d.message).join(' · ') : err.message)
+      setLoading(false)
+    }
   }
+
+  // Already signed in: skip the landing page.
+  useEffect(() => {
+    if (!auth.loading && auth.user) router.replace('/startups')
+  }, [auth.loading, auth.user, router])
 
   return (
     <div style={{
@@ -360,7 +377,7 @@ export default function LoginPage() {
                     marginBottom: 7,
                   }}>FULL NAME</label>
                   <input
-                    type="text" placeholder="Rahul Sharma"
+                    type="text" value={name} onChange={e => setName(e.target.value)} required minLength={2} autoComplete="name" placeholder="Rahul Sharma"
                     style={inputStyle(focused === 'name')}
                     onFocus={() => setFocused('name')}
                     onBlur={() => setFocused(null)}
@@ -375,7 +392,7 @@ export default function LoginPage() {
                   marginBottom: 7,
                 }}>EMAIL</label>
                 <input
-                  type="email" value={email} onChange={e => setEmail(e.target.value)}
+                  type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email"
                   placeholder="you@startup.com"
                   style={inputStyle(focused === 'email')}
                   onFocus={() => setFocused('email')}
@@ -390,13 +407,15 @@ export default function LoginPage() {
                   marginBottom: 7,
                 }}>PASSWORD</label>
                 <input
-                  type="password" value={password} onChange={e => setPassword(e.target.value)}
+                  type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={mode === 'signup' ? 8 : 1} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                   placeholder="••••••••"
                   style={inputStyle(focused === 'password')}
                   onFocus={() => setFocused('password')}
                   onBlur={() => setFocused(null)}
                 />
               </div>
+
+              {error && <div className="banner error" role="alert">{error}</div>}
 
               <button
                 type="submit"
@@ -418,7 +437,7 @@ export default function LoginPage() {
                 {loading ? (
                   <>
                     <LoadingSpinner />
-                    Initializing engine...
+                    Signing you in...
                   </>
                 ) : (
                   mode === 'login' ? 'Enter the simulation →' : 'Create my startup →'

@@ -1,23 +1,52 @@
 import axios from 'axios'
 
-const API = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL,
+const http = axios.create({
+  baseURL: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api`,
+  withCredentials: true, // the session lives in an httpOnly cookie
 })
 
-// Startup
-export const createStartup = (data) => API.post('/api/startup/create', data)
-export const getStartup = (id) => API.get(`/api/startup/${id}`)
-export const getAllStartups = () => API.get('/api/startup')
+/** Every call resolves to the response's `data`, or throws an Error with a message the UI can show. */
+async function call(promise) {
+  try {
+    const res = await promise
+    return res.data.data
+  } catch (err) {
+    const body = err.response?.data
+    const error = new Error(body?.message || (err.response ? 'Something went wrong' : 'Cannot reach the server. Is the API running?'))
+    error.status = err.response?.status
+    error.details = body?.details
+    throw error
+  }
+}
 
-// Persona chat
-export const chatWithPersona = (data) => API.post('/api/persona/chat', data)
-export const getChatHistory = (startupId, personaId) =>
-  API.get(`/api/persona/history/${startupId}/${personaId}`)
+export const api = {
+  // auth
+  me: () => call(http.get('/auth/me')),
+  signup: (data) => call(http.post('/auth/signup', data)),
+  login: (data) => call(http.post('/auth/login', data)),
+  logout: () => call(http.post('/auth/logout')),
 
-// Simulation
-export const runMonth = (data) => API.post('/api/simulation/run-month', data)
-export const getSimulation = (startupId) => API.get(`/api/simulation/${startupId}`)
-export const pitchInvestor = (data) => API.post('/api/simulation/pitch', data)
-export const getPostMortem = (startupId) => API.get(`/api/simulation/postmortem/${startupId}`)
+  // startups
+  listStartups: () => call(http.get('/startups')),
+  createStartup: (data) => call(http.post('/startups', data)),
+  getStartup: (id) => call(http.get(`/startups/${id}`)),
+  deleteStartup: (id) => call(http.delete(`/startups/${id}`)),
 
-export default API
+  // simulation
+  getPlan: (id) => call(http.get(`/startups/${id}/plan`)),
+  advance: (id, data) => call(http.post(`/startups/${id}/advance`, data)),
+  postMortem: (id) => call(http.get(`/startups/${id}/postmortem`)),
+  leaderboard: () => call(http.get('/leaderboard')),
+
+  // people
+  chatHistory: (id, kind, targetId) => call(http.get(`/startups/${id}/${kind}/${targetId}/chat`)),
+  chat: (id, kind, targetId, message) => call(http.post(`/startups/${id}/${kind}/${targetId}/chat`, { message })),
+  pitch: (id, investorId, pitch) => call(http.post(`/startups/${id}/investors/${investorId}/pitch`, { pitch })),
+  respondToOffer: (id, investorId, accept) => call(http.post(`/startups/${id}/investors/${investorId}/offer`, { accept })),
+
+  // gym
+  gym: () => call(http.get('/gym')),
+  gymLeaderboard: () => call(http.get('/gym/leaderboard')),
+  gymStart: (game) => call(http.post(`/gym/${game}/start`)),
+  gymAnswer: (challengeId, answer) => call(http.post(`/gym/challenges/${challengeId}/answer`, { answer })),
+}
