@@ -1,7 +1,12 @@
 import axios from 'axios'
 
+// NEXT_PUBLIC_API_URL points straight at an API. Without it, a production build
+// calls /api on its own site (forwarded by the rewrite in next.config.mjs) and
+// development falls back to the local API.
+const apiOrigin = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5000')
+
 const http = axios.create({
-  baseURL: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api`,
+  baseURL: `${apiOrigin}/api`,
   withCredentials: true, // the session lives in an httpOnly cookie
 })
 

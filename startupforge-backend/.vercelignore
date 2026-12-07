@@ -1,0 +1,7 @@
+# Never upload local secrets or tooling state; the deployment reads its settings from Vercel.
+.env
+.env.*
+!.env.example
+.neon
+node_modules
+test
