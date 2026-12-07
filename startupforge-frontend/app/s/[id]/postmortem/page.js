@@ -53,14 +53,14 @@ function PostMortem({ id }) {
   return (
     <div className="stack lg">
       <div>
-        <div className="eyebrow" style={{ color: failed ? 'var(--red)' : 'var(--green)' }}>{failed ? 'Ran out of money' : 'Simulation complete'} · {scorecard.stats.monthsSurvived} months</div>
+        <div className="eyebrow" style={{ color: failed ? 'var(--red)' : 'var(--green)' }}>Forge Report · {failed ? 'Ran out of money' : 'Simulation complete'} · {scorecard.stats.monthsSurvived} months</div>
         <h1 className="h1" style={{ marginTop: 8 }}>{startup.name}: the post-mortem</h1>
       </div>
 
       <div className="card hl stack">
         <div className="row between">
           <div>
-            <div className="stat-label">Founder score</div>
+            <div className="stat-label">Forge Score</div>
             <div className="stat-value" style={{ fontSize: 44 }}>{scorecard.overall}<span className="muted" style={{ fontSize: 18 }}> / 1000</span></div>
           </div>
           <div style={{ textAlign: 'right' }}>

@@ -30,7 +30,7 @@ function Leaderboard() {
         <div className="eyebrow">Hall of founders</div>
         <h1 className="h1" style={{ marginTop: 8 }}>Leaderboard</h1>
         <p className="muted small" style={{ marginTop: 8, maxWidth: 640 }}>
-          Finished simulations, ranked by founder score. Scores are computed from each run&apos;s actual numbers, so they are comparable across startups.
+          Finished simulations, ranked by Forge Score. Scores are computed from each run&apos;s actual numbers, so they are comparable across startups.
         </p>
       </div>
       <div className="card">
@@ -39,7 +39,7 @@ function Leaderboard() {
         ) : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>#</th><th>Founder</th><th>Startup</th><th>Industry</th><th>Outcome</th><th>Final MRR</th><th>Score</th></tr></thead>
+              <thead><tr><th>#</th><th>Founder</th><th>Startup</th><th>Industry</th><th>Outcome</th><th>Final MRR</th><th>Forge Score</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.rank} className={r.founder === user.name ? 'me' : ''}>

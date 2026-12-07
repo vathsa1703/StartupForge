@@ -154,7 +154,9 @@ async function writePostMortem({ startup, status, scorecard, history, finalMetri
     temperature: 0.6,
     maxTokens: 900,
     schema: postMortemSchema,
-    system: 'You are a blunt, experienced startup mentor writing a post-mortem. Be specific and honest. The scores are already decided; explain them, do not re-grade.',
+    // The words must agree with the computed scores: a run that scored well is not
+    // described as a failure, and a run that scored badly is not praised.
+    system: 'You are a direct, experienced startup mentor writing a post-mortem. Be specific and honest. The scores are already decided; explain them, do not re-grade. Your tone must agree with the scores: with an overall score of 700 or more the run went well, so say so and name the one thing that would have made it better; between 400 and 700 it was mixed; below 400 it went badly. Praise what scored 7 or higher and criticise only what scored 5 or lower.',
     user: `Startup: ${startup.name} — ${startup.description}
 Outcome: ${status === 'failed' ? 'ran out of money' : 'survived the full simulation'} after ${scorecard.stats.monthsSurvived} months.
 Final: users ${fmt(finalMetrics.users)}, MRR ₹${fmt(finalMetrics.MRR)}, cash ₹${fmt(finalMetrics.cash)}, churn ${(finalMetrics.churn * 100).toFixed(1)}%, founder equity ${finalMetrics.founderEquity}%, raised ₹${fmt(finalMetrics.totalRaised)}.
@@ -163,7 +165,7 @@ Scores (1-10): product instinct ${scorecard.founderScore.productInstinct}, finan
 Month by month:
 ${historyBlock(history.slice(-12)) /* last 12 entries */}
 
-Return JSON: {"verdict": "one brutally honest sentence", "summary": "4-5 sentences on what happened and why", "bestDecision": "the single best call and why", "worstDecision": "the single worst call and why", "nextTime": ["2-3 concrete things to do differently"]}`,
+Return JSON: {"verdict": "one honest sentence that matches the overall score", "summary": "4-5 sentences on what happened and why", "bestDecision": "the single best call and why", "worstDecision": "the single worst call and why", "nextTime": ["2-3 concrete things to do differently"]}`,
   });
 }
 

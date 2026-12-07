@@ -13,11 +13,12 @@ const TICKER_ITEMS = [
   { label: 'CLARITYX', value: '+₹1.8L MRR', change: '+9.3%', up: true },
 ]
 
+// What every simulation contains. These are product facts, not usage statistics.
 const GRID_METRICS = [
-  { label: 'Simulations Run', value: '12,847', mono: true },
-  { label: 'Ideas Validated', value: '3,291', mono: true },
-  { label: 'Avg Runway Found', value: '8.3mo', mono: true },
-  { label: 'Investors Pitched', value: '41,200', mono: true },
+  { label: 'Months per run', value: '12–24', mono: true },
+  { label: 'AI investors', value: '5', mono: true },
+  { label: 'Customer personas', value: '3', mono: true },
+  { label: 'Founder Gym drills', value: '6', mono: true },
 ]
 
 const NOISE_LINES = Array.from({ length: 18 }, (_, i) => i)
@@ -278,7 +279,7 @@ export default function LoginPage() {
             fontWeight: 400,
           }}>
             AI-generated customers, investors, and market conditions. 
-            Simulate 6 months of your startup in minutes — and learn what kills most founders before it's too late.
+            Simulate 12 to 24 months of your startup in minutes — and learn what kills most founders before it's too late.
           </p>
 
           {/* Stats grid */}
@@ -501,6 +502,13 @@ export default function LoginPage() {
         padding: '12px 0',
         overflow: 'hidden',
       }}>
+        {/* The ticker shows made-up example startups, so it says so. */}
+        <div style={{
+          position: 'absolute', left: 0, top: 0, bottom: 0, zIndex: 2,
+          display: 'flex', alignItems: 'center', padding: '0 16px',
+          background: 'var(--bg-surface)', borderRight: '1px solid var(--border-subtle)',
+          fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.1em', color: 'var(--amber)',
+        }}>EXAMPLE RUNS</div>
         <div style={{
           display: 'flex', gap: 0,
           transform: `translateX(${wrappedPos}px)`,
